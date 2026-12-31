@@ -1,3 +1,4 @@
+import {localMarketDays} from './krx-daily-cache.mjs';
 import {checkNewsConnection} from '../lib/news-health.mjs';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, readdirSync, lstatSync } from 'node:fs';
@@ -79,7 +80,7 @@ const server = createServer(async (req,res) => {
     res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
     const abort = new AbortController();res.on('close',()=>abort.abort());
     const event=(type,data)=>{if(!res.destroyed)res.write(JSON.stringify({type,data})+'\n')};
-    try { const result=await runResearch({key,krxKey,kisAppKey,kisAppSecret,newsClientId,newsClientSecret,query:body.query.trim(),days:body.days,signal:abort.signal,onProgress:data=>event('progress',data)});event('result',result); }
+    try { const result=await runResearch({loadDay:localMarketDays(root),key,krxKey,kisAppKey,kisAppSecret,newsClientId,newsClientSecret,query:body.query.trim(),days:body.days,signal:abort.signal,onProgress:data=>event('progress',data)});event('result',result); }
     catch(error){event('error',{code:error instanceof ResearchError?error.code:'internal',message:error instanceof ResearchError?error.message:'조회를 완료하지 못했습니다. 다시 시도해 주세요.'});}
     res.end();return;
   }

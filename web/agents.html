@@ -14,7 +14,7 @@
     <button type="button" data-mode="company" aria-pressed="false">기업 분석</button>
     <button type="button" data-mode="crypto" aria-pressed="false">코인 시세</button>
   </div>
-  <span id="scope">국내 주식 · 단타 4개, 장기 4개까지</span>
+  <span id="scope">단타 · 눌림 관찰 / 장기 · 실적 성장</span>
   <label class="query" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="query" maxlength="80" aria-label="분석 대상" placeholder="기업명 또는 종목코드" autocomplete="off"></label>
   <label class="engine"><select id="modelMode" aria-label="검토 엔진"><option value="rules">규칙 분석 · 토큰 0</option><option value="codex" disabled>Codex · PC 연결 필요</option><option value="ollama" disabled>로컬 LLM · 미설정</option><option value="compatible" disabled>외부 API · 미설정</option></select></label>
   <button class="primary" id="runButton" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4M3 15v4a2 2 0 0 0 2 2h4m6 0h4a2 2 0 0 0 2-2v-4M7 12h10"/></svg><span>시장 탐색 시작</span></button>
@@ -26,7 +26,7 @@
   <div class="section-title"><h2 id="reportTitle">분석 결과</h2><span id="runState" role="status">분석 대기</span>
   <button id="backToScan" hidden>후보로 돌아가기</button><button id="exportButton" disabled aria-label="분석 JSON 저장" title="분석 JSON 저장"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg><span>저장</span></button></div>
   <div id="board"></div>
-  <div id="conclusion" class="conclusion"><strong>첫 리서치를 시작해 보세요.</strong><p>시장 탐색을 시작하면 단타·장기 후보의 종가, 거래량과 선정 이유를 비교할 수 있습니다. 특정 종목을 살펴보려면 위에서 기업 분석을 선택하세요.</p><button type="button" id="firstSetup">데이터 연결 확인</button></div>
+  <div id="conclusion" class="conclusion"><strong>첫 리서치를 시작해 보세요.</strong><p>단타는 오늘 오르지 않고 낙폭이 작았던 종목을, 장기는 매출과 영업이익이 성장한 종목을 최대 4개씩 찾습니다. 특정 종목을 살펴보려면 위에서 기업 분석을 선택하세요.</p><button type="button" id="firstSetup">데이터 연결 확인</button></div>
   <div id="warnings"></div><div id="candidates" class="candidates"></div><div id="reviews"></div>
   <details id="rawEvidence" hidden><summary>수집 근거 원본</summary><div id="evidence" class="evidence"></div></details>
 </section>

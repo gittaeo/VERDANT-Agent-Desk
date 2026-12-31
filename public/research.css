@@ -369,3 +369,22 @@ main #runForm.is-rebound{grid-template-columns:max-content 1fr auto}
   .month-check>div>strong{font-size:19px}
   .month-check p{font-size:14px}
 }
+
+#shortFigures:has(dl){border-top:1px solid var(--studio-line);margin:18px 12px 0;padding-top:18px}
+#shortFigures h4{font-size:16px;margin:0 0 14px;font-weight:620}
+#shortFigures dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:0}
+#shortFigures dt{font-size:14px;color:#b2cabe}
+#shortFigures dd{font-size:19px;font-weight:600;letter-spacing:-.02em;margin:3px 0 0}
+#shortFigures dl+p{margin:15px 0 0;color:#acc3b7;font-size:14px;line-height:1.55;word-break:keep-all}
+.short-check{row-gap:15px;font-variant-numeric:tabular-nums;word-break:keep-all}
+.short-check>div:nth-child(3)>strong{color:#edd1a2}
+.short-check .filing-flag{grid-column:1/-1;display:flex;gap:6px 16px;flex-wrap:wrap;align-items:baseline;border-top:1px solid var(--studio-line);padding-top:14px;color:#ffd598;font-size:15px}
+.filing-flag a{color:#ebdfc7;text-decoration:underline;text-underline-offset:4px;line-height:1.6;overflow-wrap:anywhere}
+@media(max-width:760px){
+  #shortFigures:has(dl){margin:12px 6px 0;padding-top:12px}
+  #shortFigures dl{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 4px}
+  #shortFigures h4{font-size:15px;margin-bottom:10px}
+  #shortFigures dd{font-size:16px}
+  #shortFigures dt{font-size:13px}
+  #shortFigures dl+p{font-size:13px;margin-top:10px}
+}

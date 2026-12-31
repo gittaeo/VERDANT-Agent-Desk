@@ -106,7 +106,7 @@ async function startActualResearch(query, days) {
   const abort = new AbortController(); researchAbort = abort; state.analysis = true;
   const timeout = setTimeout(() => abort.abort('timeout'), 480000);
   steps.splice(0, steps.length, ['종목과 조회 범위 확인','DART · 공식 기업 목록'], ['공시 목록 수집','DART · 페이지별 실제 조회'], ['근거 자료 정리','접수번호 · 원문 · 제목 유형'], ['후보 선정·관측 위험 계산','KRX 유동성 · DART 실적 비교']);
-  $('#analysisTitle').textContent = query ? '기업의 변화를 읽고 있습니다.' : '단타 4개 · 장기 4개 후보를 추립니다.';
+  $('#analysisTitle').textContent = query ? '기업의 변화를 읽고 있습니다.' : '단타·장기 후보를 최대 4개씩 추립니다.';
   $('#analysisOverlay .analysis-modal').classList.add('actual-job');
   $('#analysisOverlay .analysis-top small').textContent = 'ACTUAL DART REQUEST';
   $('#analysisOverlay .analysis-modal > p').textContent = '실제 서버의 조회 단계입니다. 확인한 자료만 결과에 담습니다.';
@@ -320,7 +320,7 @@ renderResearch=function(result){
  const back=document.createElement('button');back.className='lookup-button';back.textContent='← 단타·장기 후보 목록으로';back.onclick=()=>{ $('#movementLab').hidden=true;selectionBoard.scrollIntoView({behavior:'smooth'});};target.prepend(back);
 };
 $('#heroTitle').innerHTML='단타·장기 투자 후보';
-$('.hero-copy p').innerHTML='단타 후보 4개와 장기 후보 4개를 추리고,<br>선정 근거부터 기업별 가격 위험 분석까지.';
+$('.hero-copy p').innerHTML='단타·장기 후보를 최대 4개씩 추리고,<br>선정 근거부터 기업별 가격 위험 분석까지.';
 $('#analyzeButton span').textContent='단타·장기 후보 찾기';
 $('.keyboard-hint').innerHTML='<kbd>↵</kbd> 리서치하고 8개 후보 선별';
 $('.footer p').textContent='KRX·DART 기반 예비 후보. 실제 관측 자료를 제공하며 예측 수익률은 검증 전까지 산출하지 않습니다.';

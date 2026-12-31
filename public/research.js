@@ -24,7 +24,7 @@ const research = (() => {
     $('#market').value = mode === 'crypto' ? 'crypto' : 'stocks';
     const screening = mode === 'scan' || mode === 'rebound';
     $('#scope').hidden = !screening;
-    $('#scope').textContent = mode === 'rebound' ? '60일 저점 · 낮은 변동성 · 초기 반등' : '국내 주식 · 단타 4개, 장기 4개까지';
+    $('#scope').textContent = mode === 'rebound' ? '60일 저점 · 낮은 변동성 · 초기 반등' : '단타 · 눌림 관찰 / 장기 · 실적 성장';
     $('#runForm').classList.toggle('is-rebound',mode==='rebound');
     if (mode==='rebound') $('#modelMode').value='rules';
     $('.engine').hidden=mode==='rebound';
@@ -250,7 +250,8 @@ const research = (() => {
         <div class="price"><strong>${Number.isFinite(price) ? fmt(price)+'원' : '종가 미확인'}</strong><span>${esc(date)} 종가</span></div>
       </div>
       ${chart(data)}
-      ${stock.reasons?.length ? `<div class="reason"><strong>선정 이유</strong><span>${stock.reasons.map(esc).join(' · ')}</span></div>` : ''}
+      ${stock.shortSignal ? `<div class="reason"><strong>반등 확인 전</strong><span>최근 3일 고가까지 ${pct(100*(stock.shortSignal.recovery/price-1))} · 2일 저가까지 ${pct(100*(stock.shortSignal.floor/price-1))}</span></div>` : ''}
+      ${stock.reasons?.length && !stock.shortSignal ? `<div class="reason"><strong>선정 이유</strong><span>${stock.reasons.map(esc).join(' · ')}</span></div>` : ''}
       ${canDrill ? '<button id="drill">기업 상세 분석</button>' : ''}
     `;
     bindChart(data);
@@ -269,31 +270,97 @@ const research = (() => {
     };
   }
 
-  function compare(list) {
+  function shortIntro(selection) {
+    const s=selection.shortScreen;
+    if (!s) return '<div class="monthly-intro">'+esc(selection.message)+'</div>';
+    const count=selection.short.length;
+    return `<div class="monthly-intro"><span>${esc(day(selection.asOf))} 종가 · ${fmt(selection.universe)}개 중
+      ${s.sessions<21 ? '자료 부족으로 단타 보류' :
+        '가격 조건 통과 '+s.pricePassed+'개 · 공시 점검 '+s.reviewed+'개 중 위험 '+s.risky+'개'+
+        (s.missing?' · 미확인 '+s.missing+'개':'')+' 제외'} · <strong>단타 관찰 ${count}개</strong></span>
+      <details><summary>단타 선별 기준</summary>
+        <p>당일 −2~0%, 최근 5거래일 −3~+1%, 20거래일 +10% 이하입니다. 최근 5일 중 하루라도 3.5% 넘게 오른 종목은 제외합니다.</p>
+        <p>20일 평균선 대비 −2~+3%에서 전일보다 장중 저가가 높고 거래량은 직전 20일 평균보다 적어야 합니다. 시가총액 3천억 원 이상, 거래대금은 당일 10억 원 이상, 20일 평균 20억 원 이상입니다.</p>
+        <p>종가 기준 최대 낙폭은 5일 3%, 20일 6% 이내입니다. 20일 중 하락일 10일 이하, 하루 하락폭 4% 이내, 일별 변동성 2% 이내로 제한합니다.</p>
+        <p>20일 최대 낙폭, 하루 최대 하락폭, 변동성이 작은 순으로 최대 12곳의 30일 공시 제목을 확인합니다. 거래중단, 유상증자 등 위험 단서가 있거나 확인하지 못한 곳은 제외합니다. 외국인·기관 수급을 확인한 곳이 있으면 5일 누적 순매수가 모두 양수이고 2일 이상 동반 순매수한 곳만 남깁니다.</p>
+        <p>비수정 종가 21개로 계산합니다. 뉴스는 선정 후 조회합니다. 이 조건으로 상승 확률이나 손실 한도를 알 수 없습니다.</p>
+      </details></div>`;
+  }
+
+  function chartPeriods(series,initial,labels) {
+    const graph=$('#focusStock .price-graph');
+    graph.insertAdjacentHTML('beforebegin',`<div class="periods" role="group" aria-label="차트 기간">
+      <button type="button" aria-pressed="true">${labels[0]}</button><button type="button" aria-pressed="false">${labels[1]}</button>
+    </div>`);
+    const periods=[...document.querySelectorAll('#focusStock .periods button')];
+    periods.forEach((b,i)=>b.onclick=()=>{
+      const data=quotes(i ? series : series.slice(-initial));
+      $('#focusStock .chart-key').remove();
+      $('#focusStock .price-graph').outerHTML=chart(data);
+      periods.forEach(tab=>tab.setAttribute('aria-pressed',tab===b));
+      bindChart(data);
+    });
+  }
+
+  function watchLevels(stock) {
+    chartPeriods(stock.scenario.evidence.rows,6,['5거래일','20거래일']);
+    const s=stock.shortSignal;
+    const figure=(label,value)=>`<div><dt>${label}</dt><dd>${value}</dd></div>`;
+    $('#shortFigures').innerHTML=`<h4>최근 20거래일</h4><dl>
+      ${figure('최대 낙폭',pct(s.drawdown))}${figure('하루 최대 하락',pct(s.worst))}
+      ${figure('하락 일수',s.downDays+' / 20일')}${figure('일별 변동성',s.deviation.toFixed(2)+'%')}
+      ${figure('5일 등락',pct(s.five))}${figure('20일 등락',pct(s.change20))}
+      </dl><p>최대 낙폭은 기간 중 고점에서 이후 저점까지 가장 크게 내린 비율입니다. 종가 기준이며 앞으로의 손실은 더 클 수 있습니다.</p>`;
+    const flags=stock.cautions||[];
+    $('#shortReview').innerHTML=`<div class="month-check short-check">
+      <div><h3>다음 1~5거래일에 볼 신호</h3>
+      <p>저가가 ${fmt(s.priorLow)}원에서 ${fmt(s.todayLow)}원으로 높아졌습니다. 거래량은 이전 20일 평균의 ${Math.round(s.volumeRatio*100)}%입니다.${s.atLow?' 장중 최저가로 마감해 매수세 회복은 불확실합니다.':''}</p>
+      <p>${esc(stock.flowEvidence?.label||'수급 미확인')}${stock.flowEvidence?.checked?'':' · 예비 후보'}</p></div>
+      <div><h4>반등 확인선 · 3일 고가</h4><strong>${fmt(s.recovery)}원</strong><p>종가가 이 선을 넘고 거래량도 회복하는지 확인</p></div>
+      <div><h4>관찰 중단선 · 2일 저가</h4><strong>${fmt(s.floor)}원</strong><p>이 선을 밑돌면 저점이 높아진다는 가정 철회</p></div>
+      ${flags.length?'<div class="filing-flag">주의 공시'+flags.map(f=>`<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener noreferrer">${esc(day(f.receiptDate))} · ${esc(f.title.trim())} ↗</a>`).join('')+'</div>':''}
+      </div>`;
+  }
+
+  function compare(list,selection) {
     const items = list.map(stock => ({stock, data:quotes(stock.scenario?.evidence?.rows)}));
-    const groups = [['short','단타'],['long','장기']].filter(([key]) => items.some(i => i.stock.strategy === key));
+    const quiet = selection?.methodVersion==='pullback-v1';
+    const groups = [['short',quiet?'단타 관찰':'단타'],['long','장기']].filter(([key]) => quiet || items.some(i => i.stock.strategy === key));
     if (!groups.length) return;
-    $('#board').innerHTML = `<div class="comparison"><div class="picker">
+    $('#board').innerHTML = (quiet ? shortIntro(selection) : '<p class="observation">이전 방식으로 저장된 결과입니다. 시장 탐색을 다시 시작하면 새 단타 기준을 적용합니다.</p>') + `<div class="comparison"><div class="picker">
       <div class="strategies" role="group" aria-label="후보 전략">${groups.map(([key,label]) =>
         `<button data-strategy="${key}">${label} <span>${items.filter(i => i.stock.strategy === key).length}</span></button>`).join('')}</div>
       <div class="pick-labels"><span>종목명</span><span>종가 · 구간 등락</span></div>
-      <div id="stockList"></div><p class="observation">등락률은 관측 기간의 첫 종가와 마지막 종가를 비교한 값입니다.</p>
-    </div><div id="focusStock"></div></div>`;
+      <div id="stockList"></div><div id="shortFigures"></div>
+    </div><div id="focusStock"></div></div><div id="shortReview"></div>`;
     const strategies = [...document.querySelectorAll('[data-strategy]')];
     function group(key, selectedCode) {
       strategies.forEach(b => b.setAttribute('aria-pressed',b.dataset.strategy === key));
       const rows = items.filter(i => i.stock.strategy === key);
+      const watching = key==='short' && quiet;
+      $('.pick-labels span:last-child').textContent = watching ? '종가 · 당일 등락' : '종가 · 구간 등락';
+      $('#shortFigures').innerHTML = watching || !rows.length ? '' : '<p class="observation">등락률은 관측 기간의 첫 종가와 마지막 종가를 비교한 값입니다.</p>';
+      $('#shortReview').replaceChildren();
+      if (!rows.length) {
+        $('#stockList').replaceChildren();
+        $('#board .company-news')?.remove();
+        $('#focusStock').textContent = selection.status==='unavailable'?selection.message:
+          watching?(selection.shortScreen.sessions<21?'두 시장의 21거래일 자료가 부족합니다. 단타 선별을 보류합니다.':
+            '조건을 모두 확인한 단타 후보가 없습니다. 기준을 완화해 빈자리를 채우지 않습니다.'):'실적 조건을 통과한 장기 후보가 없습니다.';
+        return;
+      }
       $('#stockList').innerHTML = rows.map(({stock:s,data:d}) =>
         `<button class="pick" type="button">
           <span class="ticker"><strong>${esc(s.name)}</strong><small>${esc(s.market)} · ${esc(s.stockCode)}</small></span>
-          <svg class="spark ${tone(d.change)}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline vector-effect="non-scaling-stroke" points="${d.path}"/></svg>
-          <span class="pick-price">${fmt(d.points.at(-1)?.close ?? s.close)}<small class="${tone(d.change)}">${pct(d.change)}</small></span>
+          <svg class="spark ${tone(s.shortSignal?.day ?? d.change)}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline vector-effect="non-scaling-stroke" points="${watching?quotes(s.scenario.evidence.rows.slice(-6)).path:d.path}"/></svg>
+          <span class="pick-price">${fmt(d.points.at(-1)?.close ?? s.close)}<small class="${tone(s.shortSignal?.day ?? d.change)}">${pct(s.shortSignal?.day ?? d.change)}</small></span>
         </button>`
       ).join('');
       const buttons = [...document.querySelectorAll('#stockList .pick')];
       function pick(i) {
         buttons.forEach((b,j) => b.setAttribute('aria-pressed',i===j));
-        detail(rows[i].stock,rows[i].data,true);
+        detail(rows[i].stock,watching?quotes(rows[i].stock.scenario.evidence.rows.slice(-6)):rows[i].data,true);
+        if (watching) watchLevels(rows[i].stock);
       }
       buttons.forEach((b,i) => b.onclick = () => {
         pick(i);
@@ -302,7 +369,7 @@ const research = (() => {
       pick(Math.max(0,rows.findIndex(i => i.stock.stockCode === selectedCode)));
     }
     strategies.forEach(b => b.onclick = () => group(b.dataset.strategy));
-    group(items.find(i => i.stock.stockCode === focusedCode)?.stock.strategy || groups[0][0],focusedCode);
+    group(quiet?'short':items.find(i => i.stock.stockCode === focusedCode)?.stock.strategy || groups[0][0],focusedCode);
   }
 
   function reboundList(r) {
@@ -339,18 +406,7 @@ const research = (() => {
         ${figure('하루 평균 거래대금',fmt(Math.round(m.avgValue/1e8))+'억 원')}
       </dl><p class="observation">일별 변동성이 낮아도 하락이 누적되면 손실이 커질 수 있습니다.</p>`;
       detail(stock,quotes(series.slice(-21)),true);
-      const graph=$('#focusStock .price-graph');
-      graph.insertAdjacentHTML('beforebegin',`<div class="periods" role="group" aria-label="차트 기간">
-        <button type="button" aria-pressed="true">20거래일</button><button type="button" aria-pressed="false">60개 종가</button>
-      </div>`);
-      const periods=[...document.querySelectorAll('#focusStock .periods button')];
-      periods.forEach((b,i)=>b.onclick=()=>{
-        const data=quotes(i ? series : series.slice(-21));
-        $('#focusStock .chart-key').remove();
-        $('#focusStock .price-graph').outerHTML=chart(data);
-        periods.forEach(tab=>tab.setAttribute('aria-pressed',tab===b));
-        bindChart(data);
-      });
+      chartPeriods(series,21,['20거래일','60개 종가']);
       const above = stock.close >= m.ma20;
       const sentence = m.streak >= 2 ? m.streak+'거래일 연속 상승했습니다.' : '3거래일 전보다 '+m.change3.toFixed(2)+'% 올랐습니다.';
       $('#monthReview').innerHTML = `<div class="month-check">
@@ -377,7 +433,7 @@ const research = (() => {
     $('#rawEvidence').hidden = !r.evidence?.length;
     $('#rawEvidence').open = false;
     if (r.strategy==='rebound') reboundList(r);
-    else if (scan && r.candidates.length) compare(r.candidates);
+    else if (scan && (r.candidates.length || r.stock?.selection)) compare(r.candidates,r.stock?.selection);
     if (company && r.stockDigest?.observed?.rows?.length) {
       $('#board').innerHTML = '<div id="focusStock" class="standalone"></div>';
       detail(company, quotes(r.stockDigest.observed.rows), false);
@@ -404,7 +460,8 @@ const research = (() => {
   }
 
   function begin() {
-    if (mode === 'rebound' && statusInfo?.execution==='local' && /^research-desk-/.test(statusInfo.runtimeVersion)) {
+    if (statusInfo?.execution==='local' && ((mode==='rebound' && /^research-desk-/.test(statusInfo.runtimeVersion)) ||
+        (mode==='scan' && /^(research-desk-|rebound-v6|quiet-v7)/.test(statusInfo.runtimeVersion)))) {
       toast('이전 서버입니다. 바탕화면의 VERDANT 바로가기로 새 버전을 열어 주세요.');
       return false;
     }
