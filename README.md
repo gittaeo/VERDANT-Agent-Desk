@@ -17,7 +17,9 @@ Windows에서는 **Agent-Desk.cmd**를 더블클릭하세요. 서버가 실행 �
 
 ![리서치 데스크에서 종목 비교](docs/images/research-home.jpg)
 
-[모바일 화면](docs/images/research-mobile.jpg)
+[모바일 화면](docs/images/research-mobile.jpg) · [관련 뉴스 예시](docs/images/research-news.jpg)
+
+선택한 종목의 네이버 뉴스는 저장된 보고서와 별도로 불러옵니다. 종목당 기업명·실적·주가 검색을 병행하며, 같은 종목·기준일의 정상 응답은 서버에서 최대 10분 재사용합니다. 기사 제목에서 단서를 분류하며 본문 검증이나 주가 인과관계 분석은 수행하지 않습니다.
 
 ## 화면
 

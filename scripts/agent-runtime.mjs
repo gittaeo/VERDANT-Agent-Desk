@@ -1,3 +1,4 @@
+import {deskNews} from '../lib/desk-news.mjs';
 import {createHash} from 'node:crypto';
 import {mkdir,readFile,writeFile,rename} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -23,14 +24,15 @@ export function createAgentRuntime({root,stockConfig,profiles,batchReviewer,worl
       if(!url.pathname.startsWith('/api/desk'))return false;
       const send=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
       try {
-        if(req.method==='GET'&&url.pathname==='/api/desk/status'){send(200,{workspaceId:createHash('sha256').update(root.toLowerCase()).digest('hex').slice(0,12),runtimeVersion:'research-desk-v4',sources:publicSources(stockConfig),model:modelStatus(profiles.rules),models:publicProfiles(profiles),worldmonitorConfigured:Boolean(worldmonitorUrl),roles:7,execution:'local',paper:'observation_only',riskIntervalSeconds:300,background:'로컬 서버 실행 중에만 감시',stockConfigured:Boolean(stockConfig.key)});return true}
+        if(req.method==='GET'&&url.pathname==='/api/desk/status'){send(200,{workspaceId:createHash('sha256').update(root.toLowerCase()).digest('hex').slice(0,12),runtimeVersion:'research-desk-v5',sources:publicSources(stockConfig),model:modelStatus(profiles.rules),models:publicProfiles(profiles),worldmonitorConfigured:Boolean(worldmonitorUrl),roles:7,execution:'local',paper:'observation_only',riskIntervalSeconds:300,background:'로컬 서버 실행 중에만 감시',stockConfigured:Boolean(stockConfig.key)});return true}
         if(req.method==='GET'&&url.pathname==='/api/desk/history'){send(200,await load('history.json',[]));return true}
         if(req.method==='GET'&&/^\/api\/desk\/history\/[a-f0-9-]{36}$/.test(url.pathname)){const r=await load(url.pathname.split('/').at(-1)+'.json',null);send(r?200:404,r||{error:'기록 없음'});return true}
         if(req.method==='GET'&&url.pathname==='/api/desk/paper'){send(200,await paper());return true}
-        if(req.method!=='POST'||!['/api/desk/run','/api/desk/paper','/api/desk/diagnostics'].includes(url.pathname)){send(404,{error:'경로 없음'});return true}
+        if(req.method!=='POST'||!['/api/desk/news','/api/desk/run','/api/desk/paper','/api/desk/diagnostics'].includes(url.pathname)){send(404,{error:'경로 없음'});return true}
         if((req.headers.origin&&req.headers.origin!==url.origin)||!String(req.headers['content-type']).startsWith('application/json')){send(403,{error:'허용되지 않은 요청'});return true}
         let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>4096){send(413,{error:'요청 크기 초과'});return true}chunks.push(chunk)}
         let body;try{body=JSON.parse(Buffer.concat(chunks).toString())}catch{send(400,{error:'JSON 입력 오류'});return true}
+        if(url.pathname==='/api/desk/news'){const reply=await deskNews(body,stockConfig);send(reply.status,reply.data);return true}
         if(url.pathname==='/api/desk/paper'){send(200,await paper(body));return true}
         if(url.pathname==='/api/desk/diagnostics'){
           const config=selectModel(profiles,body.modelMode||'rules');

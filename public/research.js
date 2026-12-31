@@ -165,8 +165,74 @@ const research = (() => {
     plot.onpointerdown = track;
     select(points.length-1);
   }
+  function relevance(title) {
+    if (/실적|매출|영업이익|순이익|수주|공급계약|배당|자사주|유상증자|전환사채|공시|리콜|제재|소송/.test(title)) return 2;
+    if (/특가|할인|세일|쿠폰|경품|프로모션/.test(title)) return 0;
+    return 1;
+  }
+  let newsDelay;
+  function newsPanel(stock) {
+    clearTimeout(newsDelay);
+    const box = document.createElement('section');
+    box.className = 'company-news';
+    box.setAttribute('aria-label', stock.name + ' 관련 뉴스');
+    $('#board').append(box);
+    const name = esc(stock.name);
+    const heading = `<h3>${name} 관련 뉴스</h3>`;
+    const input = {name:stock.name, code:String(stock.stockCode), asOf:String(stock.asOf || '').replace(/\D/g,'')};
+    if (statusInfo?.execution === 'local' && statusInfo.runtimeVersion === 'research-desk-v4') {
+      box.innerHTML = heading + '<p>이 탭은 이전 서버에 연결되어 있습니다. 바탕화면의 VERDANT 바로가기로 새 데스크를 열어 주세요.</p>';
+      return;
+    }
+    const describe = {
+      not_connected:'네이버 뉴스 인증 정보가 설정되지 않았습니다.',
+      unauthorized:'네이버에서 인증을 거부했습니다. 앱의 뉴스 검색 권한과 인증 정보를 확인하세요.',
+      unavailable:'네이버가 응답하지 않았습니다. 잠시 후 다시 시도하세요.'
+    };
+    async function load() {
+      if (!box.isConnected) return;
+      box.setAttribute('aria-busy','true');
+      box.innerHTML = heading + '<p role="status">네이버 뉴스에서 관련 기사를 확인하고 있습니다.</p>';
+      let data;
+      try { data = await api('/api/desk/news', input); }
+      catch { data = {status:'unavailable'}; }
+      if (!box.isConnected) return;
+      box.setAttribute('aria-busy','false');
+      if (data.status !== 'available') {
+        box.innerHTML = heading + '<p role="status">' + (describe[data.status] || describe.unavailable) + '</p><button>다시 조회</button>';
+        box.querySelector('button').onclick = load;
+        return;
+      }
+      const titles = {support:'긍정 단서',risk:'위험 단서',watch:'판단 보류'};
+      const stories = Object.keys(titles).flatMap(key => data[key].map(item => ({...item,key})))
+        .filter(item => safeUrl(item.url))
+        .sort((a,b) => relevance(b.title) - relevance(a.title));
+      const count = stories.length;
+      const article = item => `<article class="news-item">
+        <div><strong class="news-${item.key}">${titles[item.key]}</strong>
+          <span>${esc(item.sourceHost)} · ${esc(stamp(item.publishedAt))}</span></div>
+        <a href="${esc(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${esc(item.title)}</a>
+        <p>${esc(item.reason)} <span>${esc(item.timing)}</span></p>
+        <details><summary>어떤 점을 확인할까요?</summary><p>${esc(item.check)}</p></details>
+      </article>`;
+      const first = Object.keys(titles).map(key => stories.find(item => item.key === key)).filter(Boolean);
+      for (const item of stories) if (first.length < 3 && !first.includes(item)) first.push(item);
+      const more = stories.filter(item => !first.includes(item));
+      const empty = data.reviewed ? '제목에서 기업명과 관련성을 확인한 기사가 없습니다.' : '최근 30일 검색 결과가 없습니다.';
+      box.innerHTML = `<div class="news-title">${heading}<span>네이버 뉴스 · ${esc(stamp(data.checkedAt))} 조회</span></div>
+        <p role="status">검색 ${fmt(data.reviewed)}건 · 선별 ${count}건${data.partial ? ' · 일부 검색 실패' : ''} · 제목과 검색 요약 기준</p>
+        ${first.map(article).join('') || '<p>'+empty+'</p>'}
+        ${more.length ? '<details class="more-news"><summary>기사 '+more.length+'건 더 보기</summary>'+more.map(article).join('')+'</details>' : ''}
+        <p>최신 기사는 위 분석과 별도로 조회합니다. 기준일 이후 보도는 당시 가격의 근거로 사용하지 않습니다.</p>`;
+    }
+    box.innerHTML = heading + '<p>관련 기사 준비 중</p>';
+    newsDelay = setTimeout(load,230);
+  }
+
   function detail(stock, data, canDrill) {
     focusedCode = stock.stockCode;
+    $('#board .company-news')?.remove();
+    if (canDrill && stock.stockCode) newsPanel(stock);
     const point = data.points.at(-1);
     const price = point?.close ?? stock.close;
     const date = day(point?.date || stock.asOf);
@@ -248,14 +314,25 @@ const research = (() => {
       $('#board').innerHTML = '<div id="focusStock" class="standalone"></div>';
       detail(company, quotes(r.stockDigest.observed.rows), false);
     }
+    if (company?.stockCode) newsPanel({...company,asOf:r.stock.priceContext?.latest?.date});
     const warnings = new Set((r.warnings || []).map(w => {
-      if (/^(prices|news|financials): company_required$/.test(w)) return '기업별 가격·재무·뉴스는 기업 상세 분석에서 확인할 수 있습니다.';
+      if (/^(prices|news|financials): company_required$/.test(w)) return '기업별 재무와 상세 가격은 기업 분석에서 확인하세요. 관련 뉴스는 선택한 종목에 맞춰 따로 조회합니다.';
       if (w === 'intraday: not_connected') return '장중 실시간 시세는 연결되지 않았습니다.';
       return w;
     }));
     $('#conclusion').textContent = r.conclusion;
     $('#conclusion').classList.toggle('has-chart',!!$('#focusStock'));
     $('#warnings').innerHTML = warnings.size ? `<details><summary>자료 범위와 유의사항 · ${warnings.size}건</summary>${[...warnings].map(w=>'<p>'+esc(w)+'</p>').join('')}</details>` : '';
+    if (r.market === 'stocks') {
+      const coverage = r.stock?.coverage || {};
+      const verified = [
+        'DART ' + (coverage.dart === 'available' ? '공시 ' + fmt(r.stock.count) + '건' : '미확인'),
+        'KRX ' + (r.candidates.some(c => c.scenario?.evidence?.rows?.length) || coverage.prices === 'available' ? '일별 시세 확인' : '시세 미확인'),
+        '외국인·기관 수급 ' + (statusInfo?.sources?.flow ? '설정됨' : '미연결'),
+        '장중 시세 ' + (coverage.intraday === 'available' ? '확인' : '미연결')
+      ];
+      $('#warnings').insertAdjacentHTML('afterbegin','<div class="source-summary">'+verified.map(v=>'<span>'+esc(v)+'</span>').join('')+'</div>');
+    }
   }
 
   function begin() {

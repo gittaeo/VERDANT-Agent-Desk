@@ -1,6 +1,6 @@
 import {checkNewsConnection} from '../lib/news-health.mjs';
 import { createServer } from 'node:http';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, lstatSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 import { runResearch, ResearchError } from '../lib/market-research.mjs';
@@ -23,7 +23,21 @@ let kisConfig={};
 try{kisConfig=JSON.parse(readFileSync(resolve(root,'..','KIS API.json'),'utf8').replace(/^\uFEFF/,''))}catch{}
 const kisAppKey=process.env.KIS_APP_KEY||kisConfig.appKey;
 const kisAppSecret=process.env.KIS_APP_SECRET||kisConfig.appSecret;
-const agents=createAgentRuntime({root,stockConfig:{key,krxKey,kisAppKey,kisAppSecret,newsClientId,newsClientSecret},profiles:modelProfiles(process.env,{local:true}),batchReviewer:createCodexReviewer({binary:process.env.VERDANT_CODEX_BIN||'codex',model:process.env.VERDANT_CODEX_MODEL}),worldmonitorUrl:process.env.VERDANT_WORLDMONITOR_URL});
+// Desktop updates replace the versioned executable directory. Honor custom CLI paths.
+function codexBinary() {
+  const selected = process.env.VERDANT_CODEX_BIN;
+  if (process.platform !== 'win32' || !process.env.LOCALAPPDATA || (selected && existsSync(selected))) return selected || 'codex';
+  const bin = join(process.env.LOCALAPPDATA,'OpenAI','Codex','bin');
+  if (selected && !resolve(selected).toLowerCase().startsWith(bin.toLowerCase() + '\\')) return selected;
+  try {
+    const versions = readdirSync(bin,{withFileTypes:true}).filter(d => d.isDirectory() && /^[a-f0-9]{16,64}$/i.test(d.name))
+      .map(d => join(bin,d.name,'codex.exe')).filter(p => existsSync(p) && lstatSync(p).isFile());
+    versions.sort((a,b) => lstatSync(b).mtimeMs - lstatSync(a).mtimeMs);
+    if (versions[0]) return versions[0];
+  } catch {}
+  return selected || 'codex';
+}
+const agents=createAgentRuntime({root,stockConfig:{key,krxKey,kisAppKey,kisAppSecret,newsClientId,newsClientSecret},profiles:modelProfiles(process.env,{local:true}),batchReviewer:createCodexReviewer({binary:codexBinary(),model:process.env.VERDANT_CODEX_MODEL}),worldmonitorUrl:process.env.VERDANT_WORLDMONITOR_URL});
 const files = new Map([
   ['/agents', ['web/agents.html','text/html; charset=utf-8']],
   ['/office', ['web/agents.html','text/html; charset=utf-8']],
