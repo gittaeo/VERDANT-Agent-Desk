@@ -12,7 +12,7 @@ export async function POST(request:Request){
   const stream=new ReadableStream({async start(controller){
     let closed=false;
     const emit=(type:string,data:unknown)=>{if(!closed)try{controller.enqueue(encoder.encode(JSON.stringify({type,data})+'\n'))}catch{closed=true}};
-    try{const result=await runDesk({market:body.market,query:body.query,signal:request.signal,onEvent:(data:unknown)=>emit('event',data),stockConfig:{key:e.DART_API_KEY,krxKey:e.KRX_API_KEY,kisAppKey:e.KIS_APP_KEY,kisAppSecret:e.KIS_APP_SECRET,newsClientId:e.NAVER_NEWS_CLIENT_ID,newsClientSecret:e.NAVER_NEWS_CLIENT_SECRET},llm,worldmonitorUrl:e.VERDANT_WORLDMONITOR_URL});emit('result',result)}catch{emit('error',{message:'분석 실패 · 데이터 공급원과 서버 설정을 확인해 주세요.'})}finally{if(!closed)try{controller.close()}catch{}}
+    try{const result=await runDesk({strategy:body.strategy,market:body.market,query:body.query,signal:request.signal,onEvent:(data:unknown)=>emit('event',data),stockConfig:{key:e.DART_API_KEY,krxKey:e.KRX_API_KEY,kisAppKey:e.KIS_APP_KEY,kisAppSecret:e.KIS_APP_SECRET,newsClientId:e.NAVER_NEWS_CLIENT_ID,newsClientSecret:e.NAVER_NEWS_CLIENT_SECRET},llm,worldmonitorUrl:e.VERDANT_WORLDMONITOR_URL});emit('result',result)}catch{emit('error',{message:'분석 실패 · 데이터 공급원과 서버 설정을 확인해 주세요.'})}finally{if(!closed)try{controller.close()}catch{}}
   }});
   return new Response(stream,{headers:{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 }

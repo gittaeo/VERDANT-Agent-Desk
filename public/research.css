@@ -302,3 +302,70 @@ main.immersive #runForm{border-radius:14px;border-top:1px solid #30493d;margin-b
 @media(max-width:760px){.news-item a{font-size:17px}.news-item p span{padding:0}}
 
 .source-summary{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;line-height:1.65;color:#bbd2c4;margin-top:10px}
+
+/* One-month watch */
+main #runForm.is-rebound{grid-template-columns:max-content 1fr auto}
+#runForm.is-rebound .primary::after{content:'토큰 0';font:500 12px var(--studio-font);border-left:1px solid #7eab77;padding-left:9px}
+.monthly-intro{border-top:1px solid var(--studio-line);padding:13px 0;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;color:#c5d5cb;font-size:15px;line-height:1.55}
+.monthly-intro strong{color:var(--studio-accent)}
+.monthly-intro details,.month-filings{margin:0 0 0 auto;font-size:14px;padding:0;background:none;border:none;color:#b8d0c1;line-height:1.65}
+.monthly-intro details[open]{flex-basis:100%}
+.monthly-intro summary,.month-filings summary{color:#cce7b7}
+.monthly-board .picker{padding-top:14px}
+.monthly-board .pick-price small{color:#d7e6cd}
+#monthFigures{border-top:1px solid var(--studio-line);margin:20px 12px 0;padding-top:18px}
+#monthFigures h4{font-weight:600;font-size:16px;margin:0 0 12px}
+#monthFigures dl{display:grid;gap:8px;margin:0}
+#monthFigures dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:15px;line-height:1.5}
+#monthFigures dt{color:#acc3b7}
+#monthFigures dd{margin:0;font-weight:600}
+#monthFigures .observation{margin:16px 0}
+.periods{display:flex;gap:16px;border-top:1px solid var(--studio-line);margin-top:16px}
+.periods button{padding:12px 0 7px;background:none;border:0;border-radius:0;font-size:14px;color:#b0c4b5}
+.periods button[aria-pressed=true]{box-shadow:0 2px var(--studio-accent);color:var(--studio-accent)}
+.dense-graph .plot .sample{width:var(--sample-width);min-width:1px}
+.dense-graph .sample:not(.tick) span,.dense-graph .sample[aria-pressed=false] i{display:none}
+.dense-graph .sample b{width:65%;max-width:20px;min-width:1px;pointer-events:none}
+.dense-graph .sample i,.dense-graph .sample span{pointer-events:none}
+.dense-graph .plot polyline{stroke-width:2.2}
+.month-check{display:grid;grid-template-columns:1.7fr 1fr 1fr;align-items:start;gap:26px;background:#152b23;border:1px solid var(--studio-line);border-radius:14px;margin-top:15px;padding:22px 26px}
+.month-check h3,.month-check h4{font-size:16px;font-weight:600;margin:0 0 8px;color:#c4e5ad;line-height:1.5}
+.month-check h4{font-size:14px;color:#bbcec3}
+.month-check p{font-size:15px;color:#c3d5cb;margin:6px 0 0;line-height:1.55}
+.month-check>div>strong{font-size:22px;font-weight:630}
+.month-check>div:last-child>strong{color:#edd1a2}
+.month-filings{margin-top:12px;padding:12px 16px;border:1px solid var(--studio-line);border-radius:9px}
+.month-filings a{text-decoration:underline;text-underline-offset:4px}
+@media(min-width:1071px) and (max-width:1400px){
+  #runForm .modes button{font-size:14px;padding:0 10px}
+  main #runForm{gap:10px;padding:16px}
+  #scope{font-size:13px}
+}
+@media(min-width:761px) and (max-width:1190px){
+  main #runForm:not(.is-rebound){grid-template-columns:1fr 160px auto}
+  #runForm:not(.is-rebound) #scope{display:none}
+  #runForm:not(.is-rebound) .query{grid-column:1/-1;grid-row:2}
+}
+@media(min-width:761px) and (max-width:970px){
+  main #runForm:not(.is-rebound),main #runForm.is-rebound{grid-template-columns:1fr auto}
+  #runForm .modes{grid-column:1/-1}
+  #runForm.is-rebound #scope{display:block;grid-row:2;grid-column:1}
+}
+@media(max-width:1000px){
+  .month-check{grid-template-columns:1fr 1fr;padding:18px;gap:14px}
+  .month-check>div:first-child{grid-column:1/-1}
+}
+@media(max-width:760px){
+  main #runForm.is-rebound{grid-template-columns:1fr}
+  #runForm .modes{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+  #runForm.is-rebound #scope{display:none}
+  .monthly-intro{font-size:14px}
+  .monthly-intro details{margin-left:0}
+  #monthFigures{padding-top:12px;margin:14px 6px 0}
+  #monthFigures dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #monthFigures dl>div{display:block;font-size:14px}
+  #monthFigures dl>div:last-child{display:none}
+  #monthFigures .observation{margin:10px 0 2px}
+  .month-check>div>strong{font-size:19px}
+  .month-check p{font-size:14px}
+}

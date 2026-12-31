@@ -43,7 +43,7 @@ test('Flat prices stay flat and declines retain their sign', () => {
 test('Restoring the last scan never submits a new analysis or changes the selected engine', async () => {
   const requests = [], fields = new Map();
   const el = key => {
-    if (!fields.has(key)) fields.set(key, {value:'',setCustomValidity(){}});
+    if (!fields.has(key)) fields.set(key, {value:'',classList:{toggle(){}},setCustomValidity(){}});
     return fields.get(key);
   };
   el('#modelMode').value = 'rules';

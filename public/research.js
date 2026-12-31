@@ -19,16 +19,21 @@ const research = (() => {
     if (abort) return;
     revision++;
     const field = $('#query');
-    if (mode !== 'scan') drafts[mode] = field.value;
+    if (mode === 'crypto' || mode === 'company') drafts[mode] = field.value;
     mode = next;
     $('#market').value = mode === 'crypto' ? 'crypto' : 'stocks';
-    $('#scope').hidden = mode !== 'scan';
-    $('.runbar .query').hidden = field.disabled = mode === 'scan';
+    const screening = mode === 'scan' || mode === 'rebound';
+    $('#scope').hidden = !screening;
+    $('#scope').textContent = mode === 'rebound' ? '60일 저점 · 낮은 변동성 · 초기 반등' : '국내 주식 · 단타 4개, 장기 4개까지';
+    $('#runForm').classList.toggle('is-rebound',mode==='rebound');
+    if (mode==='rebound') $('#modelMode').value='rules';
+    $('.engine').hidden=mode==='rebound';
+    $('.runbar .query').hidden = field.disabled = screening;
     field.required = !field.disabled;
-    field.value = mode === 'scan' ? '' : query ?? drafts[mode];
+    field.value = screening ? '' : query ?? drafts[mode];
     field.placeholder = mode === 'crypto' ? '코인 이름 또는 계약 주소' : '기업명 또는 종목코드';
     field.setCustomValidity('');
-    $('#runButton span').textContent = {scan:'시장 탐색 시작', company:'기업 분석 시작', crypto:'시세 조회'}[mode];
+    $('#runButton span').textContent = {scan:'시장 탐색 시작',rebound:'저점 후보 찾기', company:'기업 분석 시작', crypto:'시세 조회'}[mode];
     for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === mode);
     if (focus && field.required) field.focus();
     window.dispatchEvent(new Event('desk:update'));
@@ -60,7 +65,7 @@ const research = (() => {
 
   function showSaved(run, scroll) {
     if (!run || abort) return;
-    setMode(isScan(run) ? 'scan' : run.market === 'crypto' ? 'crypto' : 'company', run.query);
+    setMode(run.strategy==='rebound' ? 'rebound' : isScan(run) ? 'scan' : run.market === 'crypto' ? 'crypto' : 'company', run.query);
     result = run;
     events = run.events || [];
     renderResult(true);
@@ -90,7 +95,7 @@ const research = (() => {
       const rows = await history();
       if (token !== revision) return;
       showDialog('분석 기록 · ' + (hosted() ? '이 브라우저' : '이 PC'),rows.map((r,i) =>
-        `<button class="history-row" data-index="${i}">${esc(r.query || '시장 탐색')} · ${r.market === 'stocks'?'국내 주식':'코인'}<small>${esc(stamp(r.createdAt))} · ${r.status === 'degraded'?'일부 자료 누락':'완료'}</small></button>`
+        `<button class="history-row" data-index="${i}">${esc(r.strategy==='rebound' ? '한 달 저점' : r.query || '시장 탐색')} · ${r.market === 'stocks'?'국내 주식':'코인'}<small>${esc(stamp(r.createdAt))} · ${r.status === 'degraded'?'일부 자료 누락':'완료'}</small></button>`
       ).join('') || '<p>저장된 분석이 없습니다.</p>');
       for (const button of document.querySelectorAll('.history-row')) button.onclick = async () => {
         const request = ++revision;
@@ -123,14 +128,14 @@ const research = (() => {
     const maximum = Math.max(...points.map(p => p.volume || 0));
     const ticks = (hi === lo ? [hi] : [...new Set([hi,Math.round((hi+lo)/2),lo])]);
     const guides = ticks.map(t => `<div class="price-guide" style="top:${hi === lo ? 50 : 90 - (t-lo)*80/(hi-lo)}%"><span>${fmt(t)}</span></div>`).join('');
-    return `<div class="price-graph" role="group" aria-label="관측 종가와 거래량. 방향키로 날짜 이동">
+    return `<div class="price-graph ${points.length > 8 ? 'dense-graph' : ''}" style="--sample-width:${100/(points.length-1)}%" role="group" aria-label="관측 종가와 거래량. 방향키로 날짜 이동">
       <div class="plot">${guides}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <defs><linearGradient id="priceWash" x1="0" x2="0" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity=".24"/><stop offset="1" stop-color="currentColor" stop-opacity=".01"/></linearGradient></defs>
           <polygon points="0,100 ${path} 100,100" fill="url(#priceWash)"/>
           <polyline points="${path}" vector-effect="non-scaling-stroke"/>
         </svg>
-        ${points.map((p,i) => `<button class="sample" data-point="${i}" style="left:${p.x}%;--y:${p.y}%;--bar:${maximum && Number.isFinite(p.volume) ? 32*p.volume/maximum : 0}px" aria-label="${esc(day(p.date))} 종가 ${fmt(p.close)}원 거래량 ${fmt(p.volume)}주"><i></i><b></b><span>${esc(day(p.date).slice(5))}</span></button>`).join('')}
+        ${points.map((p,i) => `<button class="sample ${points.length < 9 || [0,1,2,3,4].some(t=>Math.round(t*(points.length-1)/4)===i) ? 'tick' : ''}" data-point="${i}" style="left:${p.x}%;--y:${p.y}%;--bar:${maximum && Number.isFinite(p.volume) ? 32*p.volume/maximum : 0}px" aria-label="${esc(day(p.date))} 종가 ${fmt(p.close)}원 거래량 ${fmt(p.volume)}주"><i></i><b></b><span>${esc(day(p.date).slice(5))}</span></button>`).join('')}
       </div>
     </div><div class="chart-key"><span>종가</span><span>거래량</span><output id="quoteReadout"></output></div>`;
   }
@@ -300,16 +305,79 @@ const research = (() => {
     group(items.find(i => i.stock.stockCode === focusedCode)?.stock.strategy || groups[0][0],focusedCode);
   }
 
+  function reboundList(r) {
+    const s = r.screen;
+    const intro = `<div class="monthly-intro">
+      <span><strong>${fmt(s.universe)}개</strong> 종목 중 가격 조건 ${s.passed}개 통과 · 공시 확인 후 ${r.candidates.length}개 표시</span>
+      <details><summary>선별 기준 보기</summary><p>코스피와 코스닥의 60거래일 연속 자료를 사용합니다. 최근 15거래일 이내에 최저 종가를 찍고, 현재 종가가 그보다 0~5% 높으며 5일선 이상이고 3거래일 수익률이 양수인 종목을 찾습니다.</p>
+        <p>20거래일 수익률의 일별 표준편차 1.6% 이하, 하루 최대 등락폭 4% 이하, 최대 낙폭 8% 이하, 평균 장중 고저 차이 2.8% 이하를 적용합니다. 60일 최고 종가에서 20% 이상 하락한 종목은 제외합니다.</p>
+        <p>시가총액 3천억 원 이상, 20일 평균 거래대금 30억 원 이상을 대상으로 합니다. 변동성이 낮은 순으로 최대 12개 기업의 최근 30일 공시 제목을 확인하고, 자금조달·소송 등 위험 단서가 있거나 확인에 실패한 기업은 제외합니다. 최대 4개까지 표시합니다.</p>
+        <p>주식 분할 등으로 등락률에 큰 차이가 나는 자료는 제외합니다. 비수정 종가 기준이며 배당, 수급과 뉴스는 순위에 반영하지 않습니다. 상승 확률이나 기대수익률은 산출하지 않습니다.</p>
+      </details></div>`;
+    $('#board').innerHTML = intro;
+    if (!r.candidates.length) return;
+    const rows = r.candidates;
+    $('#board').insertAdjacentHTML('beforeend',`<div class="comparison monthly-board"><div class="picker">
+      <div class="pick-labels"><span>관찰 종목</span><span>종가 · 60일 저점 대비</span></div>
+      <div id="stockList">${rows.map(s=>`<button class="pick" type="button">
+        <span class="ticker"><strong>${esc(s.name)}</strong><small>${esc(s.market)} · ${esc(s.stockCode)}</small></span>
+        <svg class="spark" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline vector-effect="non-scaling-stroke" points="${quotes(s.scenario.evidence.rows.slice(-21)).path}"/></svg>
+        <span class="pick-price">${fmt(s.close)}<small>${pct(s.metrics.dist)}</small></span></button>`).join('')}
+      </div>
+      <div id="monthFigures"></div>
+    </div><div id="focusStock"></div></div><div id="monthReview"></div>`);
+    const buttons=[...document.querySelectorAll('#stockList .pick')];
+    function choose(index) {
+      const stock=rows[index], m=stock.metrics, series=stock.scenario.evidence.rows;
+      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+      const figure=(label,value)=>`<div><dt>${label}</dt><dd>${value}</dd></div>`;
+      $('#monthFigures').innerHTML = `<h4>최근 20거래일</h4><dl>
+        ${figure('구간 등락률',pct(m.change20))}
+        ${figure('일별 변동성',m.deviation.toFixed(2)+'%')}
+        ${figure('하루 최대 등락폭',m.maxMove.toFixed(2)+'%')}
+        ${figure('최대 낙폭',pct(m.drawdown))}
+        ${figure('하루 평균 거래대금',fmt(Math.round(m.avgValue/1e8))+'억 원')}
+      </dl><p class="observation">일별 변동성이 낮아도 하락이 누적되면 손실이 커질 수 있습니다.</p>`;
+      detail(stock,quotes(series.slice(-21)),true);
+      const graph=$('#focusStock .price-graph');
+      graph.insertAdjacentHTML('beforebegin',`<div class="periods" role="group" aria-label="차트 기간">
+        <button type="button" aria-pressed="true">20거래일</button><button type="button" aria-pressed="false">60개 종가</button>
+      </div>`);
+      const periods=[...document.querySelectorAll('#focusStock .periods button')];
+      periods.forEach((b,i)=>b.onclick=()=>{
+        const data=quotes(i ? series : series.slice(-21));
+        $('#focusStock .chart-key').remove();
+        $('#focusStock .price-graph').outerHTML=chart(data);
+        periods.forEach(tab=>tab.setAttribute('aria-pressed',tab===b));
+        bindChart(data);
+      });
+      const above = stock.close >= m.ma20;
+      const sentence = m.streak >= 2 ? m.streak+'거래일 연속 상승했습니다.' : '3거래일 전보다 '+m.change3.toFixed(2)+'% 올랐습니다.';
+      $('#monthReview').innerHTML = `<div class="month-check">
+        <div><h3>한 달 동안 확인할 신호</h3><p>${sentence} 현재 5일 평균은 <strong>${fmt(Math.round(m.ma5))}원</strong>입니다.
+          ${above ? '20일 평균 위에서 유지되는지 확인하세요.' : '아직 20일 평균 아래에 있어 반등이 이어질지는 불확실합니다.'}</p></div>
+        <div><h4>20일 평균선</h4><strong>${fmt(Math.round(m.ma20))}원</strong><p>종가와의 차이 ${pct(m.gap)} · 목표가 아님</p></div>
+        <div><h4>60일 최저 종가 · ${esc(day(m.lowDate).slice(5))}</h4><strong>${fmt(m.low)}원</strong><p>종가가 이보다 낮아지면 저점 재확인</p></div>
+      </div>
+      <details class="month-filings"><summary>${esc(stock.name)} · 30일 공시 ${stock.filings.length}건</summary>
+        ${stock.filings.map(f=>`<p>${esc(day(f.receiptDate))} · <a rel="noopener noreferrer" target="_blank" href="${esc(safeUrl(f.url))}">${esc(f.title)}</a></p>`).join('') || '<p>조회 기간에 공시가 없습니다.</p>'}
+      </details>`;
+    }
+    buttons.forEach((b,i)=>b.onclick=()=>{choose(i);if(matchMedia('(max-width:760px)').matches)$('#focusStock').scrollIntoView({block:'nearest'});});
+    choose(Math.max(0,rows.findIndex(s=>s.stockCode===focusedCode)));
+  }
+
   function render(saved) {
     const r = result, scan = isScan(r), company = r.stock?.company;
     if (scan && r.candidates?.length) previousScan = r;
     $('#board').replaceChildren();
-    $('#reportTitle').textContent = scan ? '시장 후보' : company?.name || r.query || '분석 결과';
+    $('#reportTitle').textContent = r.strategy==='rebound' ? '한 달 저점 후보' : scan ? '시장 후보' : company?.name || r.query || '분석 결과';
     $('#runState').textContent = [saved ? '저장된 분석' : '분석 완료',stamp(r.createdAt),r.status === 'degraded' ? '일부 자료 누락' : ''].filter(Boolean).join('  ·  ');
     $('#backToScan').hidden = !previousScan || previousScan.id === r.id;
     $('#rawEvidence').hidden = !r.evidence?.length;
     $('#rawEvidence').open = false;
-    if (scan && r.candidates.length) compare(r.candidates);
+    if (r.strategy==='rebound') reboundList(r);
+    else if (scan && r.candidates.length) compare(r.candidates);
     if (company && r.stockDigest?.observed?.rows?.length) {
       $('#board').innerHTML = '<div id="focusStock" class="standalone"></div>';
       detail(company, quotes(r.stockDigest.observed.rows), false);
@@ -323,7 +391,7 @@ const research = (() => {
     $('#conclusion').textContent = r.conclusion;
     $('#conclusion').classList.toggle('has-chart',!!$('#focusStock'));
     $('#warnings').innerHTML = warnings.size ? `<details><summary>자료 범위와 유의사항 · ${warnings.size}건</summary>${[...warnings].map(w=>'<p>'+esc(w)+'</p>').join('')}</details>` : '';
-    if (r.market === 'stocks') {
+    if (r.market === 'stocks' && r.strategy!=='rebound') {
       const coverage = r.stock?.coverage || {};
       const verified = [
         'DART ' + (coverage.dart === 'available' ? '공시 ' + fmt(r.stock.count) + '건' : '미확인'),
@@ -336,6 +404,10 @@ const research = (() => {
   }
 
   function begin() {
+    if (mode === 'rebound' && statusInfo?.execution==='local' && /^research-desk-/.test(statusInfo.runtimeVersion)) {
+      toast('이전 서버입니다. 바탕화면의 VERDANT 바로가기로 새 버전을 열어 주세요.');
+      return false;
+    }
     const f = $('#query');
     if (f.required && !f.value.trim()) {
       f.setCustomValidity('분석할 대상을 입력하세요.');
@@ -345,7 +417,7 @@ const research = (() => {
     revision++;
     $('#board').replaceChildren();
     $('#conclusion').classList.remove('has-chart');
-    $('#reportTitle').textContent = {scan:'시장 탐색',company:'기업 분석',crypto:'코인 시세'}[mode];
+    $('#reportTitle').textContent = {scan:'시장 탐색',rebound:'한 달 저점 탐색',company:'기업 분석',crypto:'코인 시세'}[mode];
     $('#rawEvidence').hidden = $('#backToScan').hidden = true;
     busy(true);
     return true;
@@ -377,5 +449,5 @@ const research = (() => {
     $('#firstSetup').onclick = () => $('#settingsButton').click();
     drawWatch();
   }
-  return {init, restore, render, begin, busy, quotes};
+  return {init, restore, render, begin, busy, quotes, strategy:()=>mode==='rebound'?'rebound':undefined};
 })();
