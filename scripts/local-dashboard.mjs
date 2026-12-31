@@ -27,6 +27,9 @@ const agents=createAgentRuntime({root,stockConfig:{key,krxKey,kisAppKey,kisAppSe
 const files = new Map([
   ['/agents', ['web/agents.html','text/html; charset=utf-8']],
   ['/office', ['web/agents.html','text/html; charset=utf-8']],
+  ['/research.css', ['public/research.css','text/css; charset=utf-8']],
+  ['/research.js', ['public/research.js','text/javascript; charset=utf-8']],
+  ['/mountain.webp', ['public/mountain.webp','image/webp']],
   ['/agent-studio.css', ['public/agent-studio.css','text/css; charset=utf-8']],
   ['/fonts/PretendardVariable.woff2', ['public/fonts/PretendardVariable.woff2','font/woff2']],
   ['/agents.css', ['public/agents.css','text/css; charset=utf-8']],
